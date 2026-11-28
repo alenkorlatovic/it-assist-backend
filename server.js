@@ -1,8 +1,11 @@
 const express = require('express')
 const app = express()
+const prijave = [
+  { id: 1, naslov: 'Pisač ne ispisuje', status: 'Otvorena' }
+]
 
 app.get('/api/prijave', (req, res) => {
-  res.json([])
+  res.json(prijave)
 })
 
 app.listen(3000, '127.0.0.1', () => {
