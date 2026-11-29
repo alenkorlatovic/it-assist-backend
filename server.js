@@ -1,10 +1,51 @@
 const express = require('express')
-const { MongoClient } = require('mongodb');
+const { MongoClient, ObjectId } = require('mongodb');
+const { provjeriLozinku } = require('./lozinka');
+const session = require('express-session');
+const { MongoStore } = require('connect-mongo');
 const mongoClient = new MongoClient(process.env.MONGODB_URI);
 const kolekcijaPrijava = mongoClient.db('it-assist').collection('prijave');
+const kolekcijaKorisnika = mongoClient.db('it-assist').collection('korisnici');
 const app = express()
 app.use(express.json())
 
+if (!process.env.SESSION_SECRET) {
+  throw new Error('Nedostaje SESSION_SECRET u .env datoteci.');
+}
+
+app.use(session({
+  name: 'it-assist.sid',
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  store: MongoStore.create({
+    client: mongoClient,
+    dbName: 'it-assist',
+    collectionName: 'sesije'
+  }),
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 8 * 60 * 60 * 1000
+  }
+}));
+app.post('/api/auth/logout', (req, res) => {
+  req.session.destroy((greska) => {
+    if (greska) {
+      return res.status(500).json({ poruka: 'Odjava nije uspjela.' });
+    }
+
+    res.clearCookie('it-assist.sid', {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production'
+    });
+
+    return res.json({ poruka: 'Odjava je uspješna.' });
+  });
+});
 app.get('/api/prijave', async (req, res) => {
   try {
     const zapisi = await kolekcijaPrijava.find().sort({ _id: 1 }).toArray();
@@ -46,8 +87,81 @@ app.post('/api/prijave', async (req, res) => {
   }
 });
 
+app.post('/api/auth/login', async (req, res) => {
+  const { email, lozinka } = req.body ?? {};
+
+  if (typeof email !== 'string' || !email.trim() || email.length > 254 ||
+      typeof lozinka !== 'string' || !lozinka || lozinka.length > 1024) {
+    return res.status(400).json({ poruka: 'Unesi e-mail i lozinku.' });
+  }
+
+  try {
+    const korisnik = await kolekcijaKorisnika.findOne({
+      email: email.trim().toLowerCase()
+    });
+
+    const ispravnaLozinka = await provjeriLozinku(lozinka, korisnik ?? {
+      salt: '00'.repeat(16),
+      lozinkaHash: '00'.repeat(64)
+    });
+
+    if (!korisnik || !ispravnaLozinka) {
+      return res.status(401).json({ poruka: 'Pogrešan e-mail ili lozinka.' });
+    }
+
+        await new Promise((resolve, reject) => {
+      req.session.regenerate((greska) => {
+        if (greska) return reject(greska);
+        resolve();
+      });
+    });
+
+    req.session.korisnikId = korisnik._id.toString();
+
+    await new Promise((resolve, reject) => {
+      req.session.save((greska) => {
+        if (greska) {
+          delete req.session.korisnikId;
+          return reject(greska);
+        }
+        resolve();
+      });
+    });
+
+    return res.json({ poruka: 'Prijava je uspješna.' });
+  } catch {
+    return res.status(500).json({ poruka: 'Provjera prijave nije uspjela.' });
+  }
+});
 async function pokreniServer() {
   await mongoClient.connect();
+  app.get('/api/auth/me', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const korisnikId = req.session?.korisnikId;
+
+  if (typeof korisnikId !== 'string' || !/^[a-f0-9]{24}$/i.test(korisnikId)) {
+    return res.status(401).json({ poruka: 'Nisi prijavljen.' });
+  }
+
+  try {
+    const korisnik = await kolekcijaKorisnika.findOne(
+      { _id: new ObjectId(korisnikId) },
+      { projection: { email: 1, uloga: 1 } }
+    );
+
+    if (!korisnik) {
+      return res.status(401).json({ poruka: 'Nisi prijavljen.' });
+    }
+
+    return res.json({
+      id: korisnik._id.toString(),
+      email: korisnik.email,
+      uloga: korisnik.uloga
+    });
+  } catch {
+    return res.status(500).json({ poruka: 'Dohvat korisnika nije uspio.' });
+  }
+});
 
   app.listen(3000, '127.0.0.1', () => {
     console.log('IT-Assist API radi. MongoDB je spojen.');
