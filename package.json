@@ -19,6 +19,7 @@
   },
   "homepage": "https://github.com/alenkorlatovic/it-assist-backend#readme",
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "mongodb": "^7.9.1"
   }
 }
