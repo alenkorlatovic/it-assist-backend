@@ -76,6 +76,7 @@ app.post('/api/prijave', async (req, res) => {
   }
 
   const novaPrijava = {
+    prijavioKorisnikId: req.session.korisnikId,
     naslov: naslov.trim(),
     opis: opis.trim(),
     kategorija: kategorija ?? 'Ostalo',
