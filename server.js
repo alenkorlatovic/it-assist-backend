@@ -85,7 +85,56 @@ const zapisi = await kolekcijaPrijava.find(filter).sort({ _id: 1 }).toArray();
     res.status(500).json({ poruka: 'Učitavanje prijava nije uspjelo.' });
   }
 });
+app.patch('/api/prijave/:id/preuzmi', async (req, res) => {
+  const korisnikId = req.session?.korisnikId;
+  const { id } = req.params;
 
+  if (typeof korisnikId !== 'string' || !/^[a-f0-9]{24}$/i.test(korisnikId)) {
+    return res.status(401).json({ poruka: 'Nisi prijavljen.' });
+  }
+
+  if (!/^[a-f0-9]{24}$/i.test(id)) {
+    return res.status(400).json({ poruka: 'ID prijave nije ispravan.' });
+  }
+
+  try {
+    const korisnik = await kolekcijaKorisnika.findOne(
+      { _id: new ObjectId(korisnikId) },
+      { projection: { uloga: 1 } }
+    );
+
+    if (!korisnik) {
+      return res.status(401).json({ poruka: 'Nisi prijavljen.' });
+    }
+
+    if (korisnik.uloga !== 'tehnicar') {
+      return res.status(403).json({ poruka: 'Samo tehničar može preuzeti kvar.' });
+    }
+
+    const rezultat = await kolekcijaPrijava.updateOne(
+      { _id: new ObjectId(id), status: 'Otvorena' },
+      {
+        $set: { status: 'U radu', tehnicarId: korisnikId },
+        $push: {
+          povijestStatusa: {
+            izStatusa: 'Otvorena',
+            uStatus: 'U radu',
+            korisnikId,
+            vrijeme: new Date()
+          }
+        }
+      }
+    );
+
+    if (rezultat.matchedCount === 0) {
+      return res.status(409).json({ poruka: 'Prijava nije dostupna za preuzimanje.' });
+    }
+
+    return res.json({ poruka: 'Kvar je preuzet.' });
+  } catch {
+    return res.status(500).json({ poruka: 'Preuzimanje kvara nije uspjelo.' });
+  }
+});
 app.post('/api/prijave', async (req, res) => {
   const { naslov, opis, kategorija, hitnost } = req.body ?? {};
 
