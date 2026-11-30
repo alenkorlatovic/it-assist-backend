@@ -74,8 +74,7 @@ if (korisnik.uloga === 'tehnicar') {
 }
 
 const zapisi = await kolekcijaPrijava.find(filter).sort({ _id: 1 }).toArray();
-console.log('GET /api/prijave:', korisnik.uloga, filter, 'broj:', zapisi.length);
-   
+
     const prijave = zapisi.map(({ _id, ...podaci }) => ({
       ...podaci,
       id: _id.toString()
