@@ -20,10 +20,11 @@ async function dodajKorisnika() {
     const korisnici = client.db('it-assist').collection('korisnici');
     await korisnici.createIndex({ email: 1 }, { unique: true });
 
-    const email = 'zaposlenik@example.com';
+   const uloga = process.argv.includes('--tehnicar') ? 'tehnicar' : 'zaposlenik';
+const email = `${uloga}@example.com`;
     const rezultat = await korisnici.updateOne(
       { email },
-      { $setOnInsert: { email, uloga: 'zaposlenik', lozinkaHash, salt: salt.toString('hex') } },
+      { $setOnInsert: { email, uloga, lozinkaHash, salt: salt.toString('hex') } },
       { upsert: true }
     );
 
