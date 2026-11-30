@@ -54,8 +54,28 @@ app.use('/api/prijave', (req, res, next) => {
   next()
 })
 app.get('/api/prijave', async (req, res) => {
-  try {
-    const zapisi = await kolekcijaPrijava.find({ prijavioKorisnikId: req.session.korisnikId }).sort({ _id: 1 }).toArray();
+  try {const korisnikId = req.session.korisnikId;
+const korisnik = await kolekcijaKorisnika.findOne(
+  { _id: new ObjectId(korisnikId) },
+  { projection: { uloga: 1 } }
+);
+
+if (!korisnik) {
+  return res.status(401).json({ poruka: 'Nisi prijavljen.' });
+}
+
+let filter;
+if (korisnik.uloga === 'tehnicar') {
+  filter = { status: 'Otvorena' };
+} else if (korisnik.uloga === 'zaposlenik') {
+  filter = { prijavioKorisnikId: korisnikId };
+} else {
+  return res.status(403).json({ poruka: 'Nemaš ovlasti za pregled kvarova.' });
+}
+
+const zapisi = await kolekcijaPrijava.find(filter).sort({ _id: 1 }).toArray();
+console.log('GET /api/prijave:', korisnik.uloga, filter, 'broj:', zapisi.length);
+   
     const prijave = zapisi.map(({ _id, ...podaci }) => ({
       ...podaci,
       id: _id.toString()
