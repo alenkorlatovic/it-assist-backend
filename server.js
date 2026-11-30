@@ -55,7 +55,7 @@ app.use('/api/prijave', (req, res, next) => {
 })
 app.get('/api/prijave', async (req, res) => {
   try {
-    const zapisi = await kolekcijaPrijava.find().sort({ _id: 1 }).toArray();
+    const zapisi = await kolekcijaPrijava.find({ prijavioKorisnikId: req.session.korisnikId }).sort({ _id: 1 }).toArray();
     const prijave = zapisi.map(({ _id, ...podaci }) => ({
       ...podaci,
       id: _id.toString()
