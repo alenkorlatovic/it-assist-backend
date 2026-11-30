@@ -46,6 +46,13 @@ app.post('/api/auth/logout', (req, res) => {
     return res.json({ poruka: 'Odjava je uspješna.' });
   });
 });
+app.use('/api/prijave', (req, res, next) => {
+  if (!req.session?.korisnikId) {
+    return res.status(401).json({ poruka: 'Nisi prijavljen.' })
+  }
+
+  next()
+})
 app.get('/api/prijave', async (req, res) => {
   try {
     const zapisi = await kolekcijaPrijava.find().sort({ _id: 1 }).toArray();
