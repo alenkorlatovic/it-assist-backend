@@ -21,7 +21,9 @@ async function dodajKorisnika() {
     await korisnici.createIndex({ email: 1 }, { unique: true });
 
    const uloga = process.argv.includes('--tehnicar') ? 'tehnicar' : 'zaposlenik';
-const email = `${uloga}@example.com`;
+const email = uloga === 'tehnicar' && process.argv.includes('--drugi')
+  ? 'tehnicar2@example.com'
+  : `${uloga}@example.com`;
     const rezultat = await korisnici.updateOne(
       { email },
       { $setOnInsert: { email, uloga, lozinkaHash, salt: salt.toString('hex') } },
