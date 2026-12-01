@@ -236,6 +236,56 @@ app.patch('/api/prijave/:id/zatvori', async (req, res) => {
     return res.status(500).json({ poruka: 'Zatvaranje prijave nije uspjelo.' });
   }
 });
+app.patch('/api/prijave/:id/vrati-u-rad', async (req, res) => {
+  const korisnikId = req.session?.korisnikId;
+  const { id } = req.params;
+
+  if (typeof korisnikId !== 'string' || !/^[a-f0-9]{24}$/i.test(korisnikId)) {
+    return res.status(401).json({ poruka: 'Nisi prijavljen.' });
+  }
+
+  if (!/^[a-f0-9]{24}$/i.test(id)) {
+    return res.status(400).json({ poruka: 'ID prijave nije ispravan.' });
+  }
+
+  try {
+    const korisnik = await kolekcijaKorisnika.findOne(
+      { _id: new ObjectId(korisnikId) },
+      { projection: { uloga: 1 } }
+    );
+
+    if (korisnik?.uloga !== 'zaposlenik') {
+      return res.status(403).json({ poruka: 'Samo zaposlenik može vratiti prijavu u rad.' });
+    }
+
+    const rezultat = await kolekcijaPrijava.updateOne(
+      {
+        _id: new ObjectId(id),
+        status: 'Riješena',
+        prijavioKorisnikId: korisnikId
+      },
+      {
+        $set: { status: 'U radu' },
+        $push: {
+          povijestStatusa: {
+            izStatusa: 'Riješena',
+            uStatus: 'U radu',
+            korisnikId,
+            vrijeme: new Date()
+          }
+        }
+      }
+    );
+
+    if (rezultat.matchedCount === 0) {
+      return res.status(409).json({ poruka: 'Prijavu nije moguće vratiti u rad.' });
+    }
+
+    return res.json({ poruka: 'Prijava je vraćena u rad.' });
+  } catch {
+    return res.status(500).json({ poruka: 'Vraćanje prijave u rad nije uspjelo.' });
+  }
+});
 app.post('/api/prijave', async (req, res) => {
   const { naslov, opis, kategorija, hitnost } = req.body ?? {};
 
