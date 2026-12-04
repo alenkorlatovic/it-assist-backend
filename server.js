@@ -390,7 +390,9 @@ async function pokreniServer() {
   }
 });
 
-  app.listen(3000, '127.0.0.1', () => {
+    const port = Number(process.env.PORT || 3000);
+  const host = process.env.HOST || '127.0.0.1';
+  app.listen(port, host, () => {
     console.log('IT-Assist API radi. MongoDB je spojen.');
   });
 }
