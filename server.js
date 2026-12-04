@@ -391,6 +391,7 @@ async function pokreniServer() {
 });
 
     const port = Number(process.env.PORT || 3000);
+    app.use(express.static(require('node:path').join(__dirname, '..', 'it-assist-frontend', 'dist')));
   const host = process.env.HOST || '127.0.0.1';
   app.listen(port, host, () => {
     console.log('IT-Assist API radi. MongoDB je spojen.');
