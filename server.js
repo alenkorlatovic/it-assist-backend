@@ -7,6 +7,9 @@ const mongoClient = new MongoClient(process.env.MONGODB_URI);
 const kolekcijaPrijava = mongoClient.db('it-assist').collection('prijave');
 const kolekcijaKorisnika = mongoClient.db('it-assist').collection('korisnici');
 const app = express()
+if (process.env.RENDER === 'true') {
+  app.set('trust proxy', 1)
+}
 app.use(express.json())
 
 if (!process.env.SESSION_SECRET) {
